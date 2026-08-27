@@ -2,14 +2,39 @@
 
 require 'bundler/setup'
 require 'minitest/autorun'
-require 'minitest/unit'
 require 'rack/test'
+require 'uri'
 require 'webmock/minitest'
 require 'omniauth-reddit'
 require 'omniauth/strategies/reddit'
 require 'mocha/minitest'
 
-class StrategyTestCase < MiniTest::Unit::TestCase
+module RedditHostAssertions
+  REDDIT_DOMAIN = 'reddit.com'
+
+  # A substring or unanchored regexp match on "reddit.com" also accepts
+  # lookalike hosts such as "reddit.com.badactor.com" and "notreddit.com".
+  # Compare the parsed host instead, so only the domain itself and its
+  # subdomains pass.
+  def reddit_host?(url)
+    host = URI.parse(url).host
+    return false if host.nil?
+
+    host == REDDIT_DOMAIN || host.end_with?(".#{REDDIT_DOMAIN}")
+  end
+
+  def assert_reddit_host(url)
+    assert reddit_host?(url), "expected #{url} to point at #{REDDIT_DOMAIN}"
+  end
+
+  def refute_reddit_host(url)
+    refute reddit_host?(url), "expected #{url} not to point at #{REDDIT_DOMAIN}"
+  end
+end
+
+class StrategyTestCase < Minitest::Test
+  include RedditHostAssertions
+
   def setup
     @client_id = 'rdt123'
     @client_secret = '53cr3tz'
@@ -25,7 +50,7 @@ class StrategyTestCase < MiniTest::Unit::TestCase
   end
 end
 
-class StrategyIntegrationTestCase < MiniTest::Unit::TestCase
+class StrategyIntegrationTestCase < Minitest::Test
   include Rack::Test::Methods
 
   def app
